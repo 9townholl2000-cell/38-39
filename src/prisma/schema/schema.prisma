@@ -1,0 +1,72 @@
+// Генератор Prisma Client для JavaScript
+generator client {
+    provider = "prisma-client-js"
+    output = "../generated/prisma"  // Путь для сгенерированного клиента
+}
+
+// Настройка подключения к базе данных PostgreSQL
+datasource db {
+    provider = "postgresql"
+}
+
+// Модель пользователя
+model User {
+    id         String   @id @default(uuid())      // Уникальный UUID пользователя
+    supabaseId String   @unique @map("supabase_id") // ID из Supabase (для аутентификации)
+    email      String   @unique                   // Email (уникальный)
+    name       String?                            // Имя пользователя (опционально)
+    createdAt  DateTime @default(now()) @map("created_at") // Дата создания
+    updatedAt  DateTime @updatedAt @map("updated_at")      // Дата последнего обновления
+
+    // Связи с другими моделями
+    messages    Message[]    // Сообщения пользователя
+    roomMembers RoomMember[] // Комнаты, в которых состоит пользователь
+
+    @map("users") // Имя таблицы в БД
+}
+
+// Модель сообщения
+model Message {
+    id        String   @id @default(uuid())      // Уникальный UUID сообщения
+    content   String                             // Текст сообщения
+    senderId  String   @map("sender_id")         // ID отправителя (внешний ключ)
+    roomId    String   @map("room_id")           // ID комнаты (внешний ключ)
+    createdAt DateTime @default(now()) @map("created_at") // Дата отправки
+
+    // Связи с другими моделями
+    sender User @relation(fields: [senderId], references: [id], onDelete: Cascade)
+    room   Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+    // Индексы для оптимизации запросов
+    @@index([roomId])    // Быстрый поиск по комнате
+    @@index([senderId])  // Быстрый поиск по отправителю
+    @map("messages")     // Имя таблицы в БД
+}
+
+// Модель комнаты чата
+model Room {
+    id        String   @id @default(uuid())      // Уникальный UUID комнаты
+    name      String   @unique                   // Название комнаты (уникальное)
+    createdAt DateTime @default(now()) @map("created_at") // Дата создания
+
+    // Связи с другими моделями
+    messages    Message[]    // Все сообщения в комнате
+    roomMembers RoomMember[] // Участники комнаты
+
+    @map("rooms") // Имя таблицы в БД
+}
+
+// Модель участника комнаты (связь многие-ко-многим)
+model RoomMember {
+    userId    String   @map("user_id")  // ID пользователя
+    roomId    String   @map("room_id")  // ID комнаты
+    joinedAt  DateTime @default(now()) @map("joined_at") // Дата присоединения
+
+    // Связи с другими моделями
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+    room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+    // Составной первичный ключ (пользователь + комната)
+    @@id([userId, roomId])
+    @map("room_members") // Имя таблицы в БД
+}
